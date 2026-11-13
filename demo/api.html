@@ -1,0 +1,96 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Live2D 看板娘 / Widget API</title>
+    <link rel="stylesheet" href="../dist/live2d-widgets.css" />
+    <style>
+      #api-panel {
+        font-family: sans-serif;
+        left: 20px;
+        position: fixed;
+        top: 20px;
+        z-index: 10;
+      }
+      #api-panel button {
+        display: block;
+        margin-bottom: 6px;
+        padding: 6px 12px;
+      }
+      #api-panel pre {
+        background: #f5f5f5;
+        max-width: 360px;
+        padding: 8px;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="api-panel">
+      <button id="btn-message">showMessage()</button>
+      <button id="btn-motion">motion()</button>
+      <button id="btn-expression">expression()</button>
+      <button id="btn-next-model">nextModel()</button>
+      <button id="btn-random-texture">randomTexture()</button>
+      <button id="btn-photo">photo()</button>
+      <button id="btn-hide">hide()</button>
+      <button id="btn-show">show()</button>
+      <pre id="info"></pre>
+    </div>
+    <script type="module">
+      import { initWidget } from '../dist/live2d-widgets.es.js';
+
+      const widget = await initWidget({
+        waifuPath: '../dist/waifu-tips.json',
+        cubism2Path: '../dist/live2d.min.js',
+        cubism5Path: '../dist/live2dcubismcore.min.js',
+        logLevel: 'info',
+        drag: true,
+      });
+      window.widget = widget;
+
+      const info = document.getElementById('info');
+      const refreshInfo = () => {
+        info.textContent = JSON.stringify(widget.getModelInfo(), null, 2);
+      };
+      refreshInfo();
+
+      widget.on('modelChanged', refreshInfo);
+      widget.on('textureChanged', refreshInfo);
+      widget.on('tapBody', () => console.log('event: tapBody'));
+      widget.on('hoverBody', () => console.log('event: hoverBody'));
+
+      document.getElementById('btn-message').onclick = () => {
+        widget.showMessage('你好呀，这是通过 Widget API 触发的消息！', {
+          timeout: 5000,
+          priority: 9,
+        });
+      };
+      document.getElementById('btn-motion').onclick = async () => {
+        const groups = widget.getModelInfo().motionGroups;
+        const group =
+          groups.find((g) => g.toLowerCase() !== 'idle') ?? groups[0];
+        const ok = await widget.motion(group, undefined, 'force');
+        widget.showMessage(`motion('${group}') → ${ok}`);
+      };
+      document.getElementById('btn-expression').onclick = () =>
+        widget.expression();
+      document.getElementById('btn-next-model').onclick = () =>
+        widget.nextModel();
+      document.getElementById('btn-random-texture').onclick = () =>
+        widget.randomTexture();
+      document.getElementById('btn-photo').onclick = () => {
+        const dataUrl = widget.photo();
+        if (!dataUrl) return;
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = 'live2d-photo.png';
+        link.click();
+      };
+      document.getElementById('btn-hide').onclick = () => widget.hide();
+      document.getElementById('btn-show').onclick = () => widget.show();
+    </script>
+  </body>
+</html>
+

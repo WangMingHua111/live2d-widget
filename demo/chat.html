@@ -101,7 +101,7 @@ textarea:focus {
  *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  *  GNU General Public License for more details.
  */
-import { Cubism2Model } from "../build/index.js";
+import { Cubism2Runtime } from "../dist/live2d-widgets.es.js";
 
 class ChatManager {
 	constructor() {
@@ -193,7 +193,8 @@ window.addEventListener("load", async () => {
 		modelId = 1;
 		modelTexturesId = 53;
 	}
-	const model = new Cubism2Model();
+	const runtime = new Cubism2Runtime();
+	await runtime.attach(document.getElementById("live2d"));
 	await loadModel(modelId, modelTexturesId);
 
 	async function loadModel(modelId, modelTexturesId) {
@@ -203,11 +204,7 @@ window.addEventListener("load", async () => {
 		const modelSettingPath = `${apiPath}/get/?id=${modelId}-${modelTexturesId}`;
 		const response = await fetch(modelSettingPath);
 		const modelSetting = await response.json();
-		if (!model.gl) {
-			await model.init('live2d', modelSettingPath, modelSetting);
-		} else {
-			await model.changeModelWithJSON(modelSettingPath, modelSetting);
-		}
+		await runtime.loadModel(modelSettingPath, modelSetting);
 		console.log("live2d", `模型 ${modelId}-${modelTexturesId} 加载完成`);
 		setTimeout(() => {
 			state = 2;

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live2D 看板娘 / Dev (src)</title>
+</head>
+<body>
+<p style="font-family: sans-serif; color: #888;">Dev page: runs directly from <code>src/</code> via the Vite dev server (<code>npm run dev</code>).</p>
+<script type="module">
+import { initWidget } from '../src/index.ts';
+
+const params = new URLSearchParams(location.search);
+const modelId = params.has('model') ? Number(params.get('model')) : undefined;
+
+window.widget = await initWidget({
+  waifuPath: '/dist/waifu-tips.json',
+  cubism2Path: '/dist/live2d.min.js',
+  cubism5Path: '/dist/live2dcubismcore.min.js',
+  modelId,
+  logLevel: 'info',
+  drag: true,
+});
+console.log('widget ready:', window.widget);
+</script>
+</body>
+</html>

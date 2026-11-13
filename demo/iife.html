@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live2D 看板娘 / IIFE bundle test</title>
+<link rel="stylesheet" href="../dist/live2d-widgets.css">
+<script src="../dist/live2d-widgets.iife.js"></script>
+</head>
+<body>
+<p style="font-family: sans-serif; color: #888;">Tests the browser (IIFE) bundle exposing <code>window.Live2DWidgets</code>.</p>
+<script>
+Live2DWidgets.initWidget({
+  waifuPath: 'local-tips.json',
+  cubism2Path: '../dist/live2d.min.js',
+  cubism5Path: '../dist/live2dcubismcore.min.js',
+  modelId: 1,
+  logLevel: 'info',
+}).then((widget) => {
+  window.widget = widget;
+  window.__ready = true;
+  console.log('iife widget ready:', widget);
+});
+</script>
+</body>
+</html>

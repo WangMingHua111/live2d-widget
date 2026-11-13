@@ -1,218 +1,154 @@
 # Live2D Widget
 
-![](https://forthebadge.com/images/badges/built-with-love.svg)
-![](https://forthebadge.com/images/badges/made-with-typescript.svg)
-![](https://forthebadge.com/images/badges/uses-css.svg)
-![](https://forthebadge.com/images/badges/contains-cat-gifs.svg)
-![](https://forthebadge.com/images/badges/powered-by-electricity.svg)
-![](https://forthebadge.com/images/badges/makes-people-smile.svg)
+Add a Live2D waifu to your web page. Compatible with Cubism 2 and Cubism 3/4/5 models.
 
-[中文](README.md)
+<details>
+<summary><a href="README.md">简体中文</a> | English</summary>
+</details>
+
+![](demo/screenshots/screenshot-2.png)
 
 ## Features
 
-- Add Live2D widget to web page
-- Lightweight, with no runtime dependencies other than Live2D Cubism Core
-- Core code is written in TypeScript, making it easy to integrate
+- **No SDK dependency**: the Cubism 5 runtime is a self-contained implementation that only requires the externally loaded `live2dcubismcore.min.js` (mirroring how Cubism 2 relies on `live2d.min.js`). The CubismSdkForWeb framework is no longer bundled.
+- **Programmable API**: `initWidget()` returns a Widget instance that can trigger messages, motions and expressions, switch models and skins, subscribe to events, and more.
+- **Dual-format builds**: a browser (IIFE) bundle exposing `window.Live2DWidgets`, and an ES module bundle.
+- **Full feature set**: rendering (clipping masks, additive/multiplicative blending), motions, expressions, physics, pose, eye blink, breath, lip sync (motion audio), tap/hover hit testing and pointer following.
+- Built with Vite; fully typed TypeScript.
 
-<img src="demo/screenshots/screenshot-2.png" width="280"><img src="demo/screenshots/screenshot-3.png" width="280"><img src="demo/screenshots/screenshot-1.png" width="270">
+## Quick start
 
-*Note: The character models above are for demonstration purposes only and are not included in this repository.*
-
-You can also check out example web pages:
-
-- Check the effect in the lower left corner of [Mimi's Blog](https://zhangshuqiao.org)
-- [demo/demo.html](https://live2d-widget.pages.dev/demo/demo) to demonstrate basic functionality
-- [demo/login.html](https://live2d-widget.pages.dev/demo/login) to imitate the login interface of NPM
-
-## Usage
-
-If you are a beginner or only need the basic functionality, you can simply add the following line of code to the `head` or `body` of your HTML page to load the widget:
+### Option 1: CDN autoload (browser bundle)
 
 ```html
-<script src="https://fastly.jsdelivr.net/npm/live2d-widgets@1.0.1/dist/autoload.js"></script>
+<script src="https://fastly.jsdelivr.net/npm/live2d-widgets@2.0.0/dist/autoload.js"></script>
 ```
 
-The placement of the code depends on how your website is built. For example, if you are using [Hexo](https://hexo.io), you need to add the above code to the template file of your theme. The modification process is similar for pages generated using various template engines.  
-If your website uses PJAX, since the widget does not need to be refreshed on every page, make sure to place the script outside the PJAX refresh area.
+`autoload.js` loads the stylesheet and the browser bundle, then calls `initWidget()`. Inspect `dist/autoload.js` to change `live2d_path` and the configuration.
 
-**However, we strongly recommend configuring the widget yourself to make it more suitable for your website!**  
-If you are interested in customizing the widget, please refer to the detailed instructions below.
+### Option 2: ES module
+
+```html
+<link rel="stylesheet" href="https://fastly.jsdelivr.net/npm/live2d-widgets@2.0.0/dist/live2d-widgets.css">
+<script type="module">
+import { initWidget } from 'https://fastly.jsdelivr.net/npm/live2d-widgets@2.0.0/dist/live2d-widgets.es.js';
+
+const widget = await initWidget({
+  waifuPath: 'https://fastly.jsdelivr.net/npm/live2d-widgets@2.0.0/dist/waifu-tips.json',
+  cubism2Path: 'https://fastly.jsdelivr.net/npm/live2d-widgets@2.0.0/dist/live2d.min.js',
+  cubism5Path: 'https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js',
+});
+
+widget.showMessage('Hello!');
+</script>
+```
+
+### Option 3: npm package
+
+```bash
+npm install live2d-widgets
+```
+
+```js
+import { initWidget } from 'live2d-widgets';
+import 'live2d-widgets/dist/live2d-widgets.css';
+
+const widget = await initWidget({ /* config */ });
+```
+
+### Self hosting
+
+Deploy the repository's `dist/` directory to your server and point `live2d_path` in `autoload.js` at its URL.
 
 ## Configuration
 
-You can refer to the source code of `dist/autoload.js` to see the available configuration options. `autoload.js` will automatically load two files: `waifu.css` and `waifu-tips.js`. `waifu-tips.js` creates the `initWidget` function, which is the main function for loading the widget. The `initWidget` function accepts an object-type parameter as the configuration for the widget. The following are the available options:
+`initWidget(config)` accepts:
 
-| Option | Type | Default Value | Description |
-| ------ | ---- | ------------- | ----------- |
-| `waifuPath` | `string` | `https://fastly.jsdelivr.net/npm/live2d-widgets@1.0.1/dist/waifu-tips.json` | Path to the widget resources, can be modified |
-| `cdnPath` | `string` | `https://fastly.jsdelivr.net/gh/fghrsh/live2d_api/` | CDN path |
-| `cubism2Path` | `string` | `https://fastly.jsdelivr.net/npm/live2d-widgets@1.0.1/dist/live2d.min.js` | Path to Cubism 2 Core |
-| `cubism5Path` | `string` | `https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js` | Path to Cubism 5 Core |
-| `modelId` | `number` | `0` | Default model id |
-| `tools` | `string[]` | see `autoload.js` | Buttons of the loaded tools |
-| `drag` | `boolean` | `false` | Make the widget draggable |
-| `showToggleAfterQuit` | `boolean` | `true` | Whether to show the toggle button after quitting; if `false`, quitting permanently disables the widget until local storage is cleared |
-| `logLevel` | `string` | `error` | Log level: `error`, `warn`, `info`, `trace` |
+| Option | Type | Description |
+| --- | --- | --- |
+| `waifuPath` | `string` | Tips configuration (waifu-tips.json): messages plus the local model list |
+| `cdnPath` | `string` | CDN root providing `model_list.json`; alternative to the local `models` list |
+| `apiPath` | `string` | Deprecated alias of `cdnPath` |
+| `cubism2Path` | `string` | URL of the Cubism 2 core script `live2d.min.js` (required for Cubism 2 models) |
+| `cubism5Path` | `string` | URL of the Cubism core script `live2dcubismcore.min.js` (required for Cubism 3+ models) |
+| `modelId` | `number` | Initial model index |
+| `drag` | `boolean` | Allow dragging the widget |
+| `logLevel` | `string` | `error` / `warn` / `info` / `trace` |
+| `motionVolume` | `number` | Volume (0~1) of motion audio used for lip sync |
 
-## Model Repository
+Returns `Promise<Widget | null>` — `null` when the widget was permanently disabled via `widget.disable()`.
 
-This repository does not include any models. You need to configure a separate model repository and set it via the `cdnPath` option.  
-Older versions of the `initWidget` function supported the `apiPath` parameter, which required users to set up their own backend. You can refer to [live2d_api](https://github.com/fghrsh/live2d_api) for details. The backend interface would integrate model resources and dynamically generate JSON description files. Since version 1.0, these features have been implemented on the frontend, so a dedicated `apiPath` is no longer required. All model resources can be provided statically. As long as `model_list.json` and the corresponding `textures.cache` for each model exist, features such as outfit changing are supported.
+## Widget API
+
+```js
+const widget = await initWidget(config);
+```
+
+| Method | Description |
+| --- | --- |
+| `widget.showMessage(text, opts?)` | Show a bubble message. `opts`: `{ timeout, priority, override }` |
+| `widget.motion(group?, index?, priority?)` | Play a motion. `priority`: `'idle' \| 'normal' \| 'force'`; random when omitted |
+| `widget.expression(name?)` | Apply an expression; random when omitted |
+| `widget.setModel(idOrPath, opts?)` | Switch model by list index or by model.json / model3.json URL |
+| `widget.nextModel(opts?)` | Switch to the next model |
+| `widget.setTexture(idOrPath, opts?)` | Switch texture (skin) by index or setting URL |
+| `widget.randomTexture(opts?)` | Switch to a random other texture |
+| `widget.getModelInfo()` | `{ modelId, textureId, version, modelCount, motionGroups, expressions, settingPath }` |
+| `widget.on(event, handler)` / `off` / `once` | Subscribe to events; `on` returns an unsubscribe function |
+| `widget.adjustScale(factor)` | Scale the view (e.g. 1.1 to zoom in) |
+| `widget.setDrag(x, y)` / `lookFront()` | Set/reset the gaze target (-1~1) |
+| `widget.hitTest(name, x, y)` | Hit test in client coordinates, e.g. `'head'`, `'body'` |
+| `widget.photo(opts?)` | Export the current frame as a PNG data URL |
+| `widget.hide(opts?)` / `show()` | Hide (goodbye animation + restore button) / show |
+| `widget.disable()` | Permanently disable (persisted in localStorage) |
+| `widget.destroy()` | Tear down: stop rendering, remove DOM and listeners |
+
+Pass `opts.silent = true` to skip the built-in messages (skin change success/fail, photo, goodbye...).
+
+### Events
+
+| Event | Payload | Description |
+| --- | --- | --- |
+| `tapBody` | - | Model body tapped |
+| `tapHead` | - | Model head tapped |
+| `hoverBody` | - | Pointer hovers the model body |
+| `motionFinished` | `{ group? }` | A motion finished playing |
+| `modelChanged` | `{ modelId, textureId, settingPath, version }` | Model switched |
+| `textureChanged` | `{ modelId, textureId, settingPath }` | Texture switched |
+| `messageShown` | `{ text }` | A bubble message was shown |
+| `hidden` / `destroyed` | - | Widget hidden / destroyed |
+
+The browser bundle keeps dispatching the legacy `window` events `live2d:tapbody` and `live2d:hoverbody` for third-party script compatibility.
+
+## Migrating from v1
+
+v2 contains breaking changes:
+
+| v1 | v2 |
+| --- | --- |
+| Global `initWidget(config)` after loading `waifu-tips.js` | `autoload.js` or `live2d-widgets.iife.js`; global is `window.Live2DWidgets.initWidget(config)` returning `Promise<Widget>` |
+| `dist/waifu-tips.js` / `dist/waifu.css` | `dist/live2d-widgets.iife.js` / `dist/live2d-widgets.es.js` / `dist/live2d-widgets.css` |
+| Toolbar buttons (`tools` config: hitokoto, photo, quit, ...) | Removed; the same capabilities exist as Widget API calls (`widget.photo()`, `widget.hide()`, `widget.nextModel()`, `widget.randomTexture()`, ...) |
+| No return value | `initWidget` returns the Widget facade exposing every capability |
+
+The `changeSuccess` / `changeFail` / `goodbye` / `photo` messages in `waifu-tips.json` are still triggered by the corresponding API calls.
 
 ## Development
 
-If the options provided in the "Configuration" section above are not enough to meet your needs, you can make modifications yourself. The directory structure of this repository is as follows:
-
-- `src` directory contains the TypeScript code for each component, e.g. the button and dialog box.
-- `build` directory contains files generated from the source code in `src` (please do not modify them directly!)
-- `dist` directory contains the files that can be directly used on web pages after packaging, including:
-  - `autoload.js` is used to automatically load other resources such as style sheets.
-  - `waifu-tips.js` is automatically generated by `build/waifu-tips.js` and it is not recommended to modify it directly.
-  - `waifu.css` is the style sheet for the widget.
-  - `waifu-tips.json` defines the triggering conditions (`selector`, CSS selector) and the displayed text when triggered (`text`).  
-    By default, the CSS selector rules in `waifu-tips.json` are effective for the Hexo [NexT theme](https://github.com/next-theme/hexo-theme-next), but you may need to modify or add new content to make it suitable for your own website.  
-    **Warning: The content in `waifu-tips.json` may not be suitable for all age groups or appropriate to access during work. Please ensure their suitability when using them.**
-
-To deploy the development testing environment of this project locally, you need to install Node.js and npm, then execute the following commands:
-
 ```bash
-git clone https://github.com/stevenjoezhang/live2d-widget.git
 npm install
+npm run dev        # Vite dev server; open /demo/dev.html (from source) or /demo/local.html (local models)
+npm run build      # emits dist/ (ES + IIFE + CSS + d.ts + static assets)
+npm run typecheck  # tsc --noEmit
+npm run lint       # eslint
 ```
 
-If you need to use Cubism 3 or newer models, please download and extract the Cubism SDK for Web separately into the `src` directory, for example, `src/CubismSdkForWeb-5-r.4`. Due to Live2D license agreements (including the Live2D Proprietary Software License Agreement and Live2D Open Software License Agreement), this project cannot include the source code of Cubism SDK for Web.  
-If you only need to use Cubism 2 models, you can skip this step. The code in this repository complies with the Redistributable Code terms of the Live2D license agreements.  
-Once completed, use the following command to compile and bundle the project.
-
-
-```bash
-npm run build
-```
-
-The TypeScript code in the `src` directory is compiled into the `build` directory, and the code in the `build` directory is further bundled into the `dist` directory.  
-To support both Cubism 2 and Cubism 3 (and newer) models while minimizing code size, Cubism Core and related code are loaded dynamically based on the detected model version.
-
-## Deploy
-
-After making modifications locally, you can deploy the modified project on a server or load it via a CDN. To make it easier to customize, you can fork this repository and push your modified content to your own repository using `git push`.
-
-### Using jsDelivr CDN
-
-To load forked repository via jsDelivr, the usage method becomes:
-
-```html
-<script src="https://fastly.jsdelivr.net/gh/username/live2d-widget@latest/autoload.js"></script>
-```
-
-Replace `username` with your GitHub username. To ensure the content of the CDN is refreshed correctly, you need to create a new git tag and push it to the GitHub repository. Otherwise, `@latest` in the URL will still point to the previous version. Additionally, CDN itself has caching, so the changes may take some time to take effect.
-
-### Using Cloudflare Pages
-
-You can also deploy using Cloudflare Pages. Create a new project in Cloudflare Pages and select your forked repository. Then, set the build command to `npm run build`. Once configured, Cloudflare Pages will automatically build and deploy your project.
-
-### Self-host
-
-Alternatively, you can directly host these files on your server instead of loading them via CDN.
-
-- Clone the forked repository onto your server, or upload the local files to the website directory on the server using `ftp` or similar methods.
-- If you are deploying a static blog using Hexo or similar tools, place the code of this project in the blog's source file directory (e.g., the `source` directory). When redeploying the blog, the relevant files will be automatically uploaded to the corresponding paths. To prevent these files from being incorrectly modified by Hexo plugins, you may need to set `skip_render`.
-
-Afterwards, the entire project can be accessed through your domain name. You can try opening the `autoload.js` and `live2d.min.js` files in your browser and confirm that their content is complete and correct.
-If everything is normal, you can proceed to modify the constant `live2d_path` in `autoload.js` to the URL of the `dist` directory. For example, if you can access `live2d.min.js` through the following URL:
-
-```
-https://example.com/path/to/live2d-widget/dist/live2d.min.js
-```
-
-then modify the value of `live2d_path` to:
-
-```
-https://example.com/path/to/live2d-widget/dist/
-```
-
-Make sure to include the trailing `/` in the path.
-Once done, add the following code to the interface where you want to add the live2d-widget:
-
-```html
-<script src="https://example.com/path/to/live2d-widget/dist/autoload.js"></script>
-```
-
-This will load the widget.
-
-## Thanks
-
-<a href="https://www.browserstack.com/">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" height="80" srcset="https://d98b8t1nnulk5.cloudfront.net/production/images/layout/logo-header.png?1469004780">
-    <source media="(prefers-color-scheme: light)" height="80" srcset="https://live.browserstack.com/images/opensource/browserstack-logo.svg">
-    <img alt="BrowserStack Logo" height="80" src="https://live.browserstack.com/images/opensource/browserstack-logo.svg">
-  </picture>
-</a>
-
-> Thanks to [BrowserStack](https://www.browserstack.com/) for providing the infrastructure that allows us to test in real browsers!
-
-<a href="https://www.jsdelivr.com">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" height="80" srcset="https://raw.githubusercontent.com/jsdelivr/jsdelivr-media/master/white/svg/jsdelivr-logo-horizontal.svg">
-    <source media="(prefers-color-scheme: light)" height="80" srcset="https://raw.githubusercontent.com/jsdelivr/jsdelivr-media/master/default/svg/jsdelivr-logo-horizontal.svg">
-    <img alt="jsDelivr Logo" height="80" src="https://raw.githubusercontent.com/jsdelivr/jsdelivr-media/master/default/svg/jsdelivr-logo-horizontal.svg">
-  </picture>
-</a>
-
-> Thanks to jsDelivr for providing public CDN service.
-
-Thanks fghrsh for providing API service.
-
-Thanks to [Hitokoto](https://hitokoto.cn) for providing the sentence API.
-
-When you click on the paper airplane button of the virtual assistant, a hidden surprise will appear. This feature is from [WebsiteAsteroids](http://www.websiteasteroids.com).
-
-## More
-
-The code is modified based on this blog post:  
-https://www.fghrsh.net/post/123.html
-
-For more information, you can refer to the following links:  
-https://nocilol.me/archives/lab/add-dynamic-poster-girl-with-live2d-to-your-blog-02  
-https://github.com/guansss/pixi-live2d-display
-
-For more models:  
-https://github.com/zenghongtu/live2d-model-assets
-
-In addition to that, there are desktop versions available:  
-https://github.com/TSKI433/hime-display  
-https://github.com/amorist/platelet  
-https://github.com/akiroz/Live2D-Widget  
-https://github.com/zenghongtu/PPet  
-https://github.com/LikeNeko/L2dPetForMac
-
-And also Wallpaper Engine:  
-https://github.com/guansss/nep-live2d
-
-Official Live2D websites:  
-https://www.live2d.com/en/
+- `demo/dev.html`: runs straight from `src/` with HMR.
+- `demo/local.html`: uses models under `demo/models/` (download them yourself; not committed).
+- `demo/api.html`: ES bundle plus Widget API buttons.
+- `demo/iife.html`: browser (IIFE) bundle.
+- `demo/demo.html`: the classic autoload usage.
 
 ## License
 
-This repository does not contain any models. The copyrights of all Live2D models, images, and motion data used for demonstration purposes belong to their respective original authors. They are provided for research and learning purposes only and should not be used for commercial purposes.
-
-The code in this repository (excluding parts covered by the Live2D Proprietary Software License and the Live2D Open Software License) is released under the GNU General Public License v3  
-http://www.gnu.org/licenses/gpl-3.0.html
-
-Please comply with the relevant licenses when using any Live2D-related code:
-
-License for Live2D Cubism SDK 2.1:  
-[Live2D SDK License Agreement (Public)](https://docs.google.com/document/d/10tz1WrycskzGGBOhrAfGiTSsgmyFy8D9yHx9r_PsN8I/)
-
-License for Live2D Cubism SDK 5:  
-Live2D Cubism Core is provided under the Live2D Proprietary Software License.  
-https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html  
-Live2D Cubism Components are provided under the Live2D Open Software License.  
-https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html
-
-## Update Log
-
-Starting from January 1, 2020, this project no longer depends on jQuery.
-
-Starting from November 1, 2022, this project no longer requires users to separately load Font Awesome.
+The code is licensed under [GPL-3.0](LICENSE). Note that the Live2D core libraries (`live2d.min.js`, `live2dcubismcore.min.js`) and model assets are governed by Live2D proprietary licenses; verify your eligibility separately.

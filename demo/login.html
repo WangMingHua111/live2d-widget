@@ -165,10 +165,10 @@ body {
  *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  *  GNU General Public License for more details.
  */
-import { Cubism2Model } from "../build/index.js";
+import { Cubism2Runtime } from "../dist/live2d-widgets.es.js";
 document.getElementById("text").innerHTML = `<span style="color: cyan;">MIMI</span><span style="color: white;">POWERED</span>`.repeat(10);
 document.getElementById("year").innerText = new Date().getFullYear();
-window.addEventListener("load", () => {
+window.addEventListener("load", async () => {
 	if (!CSS.supports("clip-path", "circle(120px at center)")) {
 		document.getElementById("stage").innerHTML = '<img src="./screenshots/screenshot-1.png">';
 		return;
@@ -178,7 +178,8 @@ window.addEventListener("load", () => {
 
 	const apiPath = "https://live2d.fghrsh.net/api";
 	let state = 0, loading = false;
-	const model = new Cubism2Model();
+	const runtime = new Cubism2Runtime();
+	await runtime.attach(document.getElementById("live2d"));
 	const modelId = 1;
 	let modelTexturesId = 0;
 	loadModel();
@@ -194,11 +195,7 @@ window.addEventListener("load", () => {
 		const modelSettingPath = `${apiPath}/get/?id=${modelId}-${modelTexturesId}`;
 		const response = await fetch(modelSettingPath);
 		const modelSetting = await response.json();
-		if (!model.gl) {
-			await model.init('live2d', modelSettingPath, modelSetting);
-		} else {
-			await model.changeModelWithJSON(modelSettingPath, modelSetting);
-		}
+		await runtime.loadModel(modelSettingPath, modelSetting);
 		console.log("live2d", `模型 ${modelId}-${modelTexturesId} 加载完成`);
 		setState(2);
 	}

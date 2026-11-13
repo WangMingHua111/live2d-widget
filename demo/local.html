@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live2D 看板娘 / Local Test</title>
+</head>
+<body>
+<p style="font-family: sans-serif; color: #888;">Local test page: models served from <code>demo/models/</code> (not committed). Use <code>?model=1</code> for Hiyori (Cubism 5).</p>
+<script type="module">
+import { initWidget } from '../src/index.ts';
+
+const params = new URLSearchParams(location.search);
+const modelId = params.has('model') ? Number(params.get('model')) : undefined;
+
+window.widget = await initWidget({
+  waifuPath: 'local-tips.json',
+  cubism2Path: '/dist/live2d.min.js',
+  cubism5Path: '/dist/live2dcubismcore.min.js',
+  modelId,
+  logLevel: 'trace',
+});
+window.__ready = true;
+console.log('widget ready:', window.widget);
+</script>
+</body>
+</html>

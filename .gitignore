@@ -6,3 +6,5 @@ node_modules/
 backup/
 src/CubismSdkForWeb-*/
 build/CubismSdkForWeb-*/
+
+demo/models/

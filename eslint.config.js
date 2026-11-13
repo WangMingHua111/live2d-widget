@@ -15,10 +15,12 @@ export default tseslint.config(
   },
   {
     ignores: [
-      'src/CubismSdkForWeb-*/**',
       'dist/**',
       'build/**',
-      'node_modules/**'
+      'node_modules/**',
+      'src/static/**',
+      'src/CubismSdkForWeb-*/**',
+      'src/runtime/cubism2/Live2DFramework.ts'
     ]
   }
 );

@@ -1,0 +1,68 @@
+import { EventBus } from '../../core/event-bus.js';
+import { IRuntime, ModelSetting, MotionPriority, RuntimeEvents } from '../types.js';
+/**
+ * Drives one Cubism 3+ model on a canvas using only Live2DCubismCore.
+ */
+export declare class Cubism5Runtime implements IRuntime {
+    readonly version: 5;
+    readonly events: EventBus<RuntimeEvents>;
+    private canvas;
+    private gl;
+    private model;
+    private settings;
+    private modelHomeDir;
+    private renderer;
+    private textureManager;
+    private motionManager;
+    private expressionManager;
+    private motions;
+    private expressions;
+    private physics;
+    private pose;
+    private eyeBlink;
+    private breath;
+    private targetPoint;
+    private lipSync;
+    private modelMatrix;
+    private viewMatrix;
+    private deviceToScreen;
+    private drawFrameId;
+    private lastTimeSeconds;
+    private needResize;
+    private resizeObserver;
+    private loading;
+    private destroyed;
+    private boundMouseMove;
+    private boundMouseOut;
+    private boundPointerDown;
+    attach(canvas: HTMLCanvasElement): Promise<void>;
+    private resizeCanvas;
+    private setupViewMatrices;
+    private bindEvents;
+    private unbindEvents;
+    loadModel(settingPath: string, setting: ModelSetting): Promise<void>;
+    private preloadMotions;
+    private startLoop;
+    private stopLoop;
+    private update;
+    private updateModel;
+    private render;
+    private toViewCoords;
+    private onMouseMove;
+    private onMouseOut;
+    private onPointerDown;
+    private isHit;
+    startMotion(group?: string, index?: number, priority?: MotionPriority): Promise<boolean>;
+    private startRandomMotion;
+    setExpression(name?: string): Promise<void>;
+    getMotionGroups(): string[];
+    getExpressions(): string[];
+    hitTest(name: string, x: number, y: number): boolean;
+    setDrag(x: number, y: number): void;
+    lookFront(): void;
+    adjustScale(factor: number): void;
+    snapshot(): string | null;
+    releaseModel(): void;
+    destroy(): void;
+}
+export default Cubism5Runtime;

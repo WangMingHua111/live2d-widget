@@ -1,0 +1,29 @@
+{
+  "message": {
+    "default": ["测试消息一", "测试消息二"],
+    "console": "控制台消息",
+    "copy": "复制消息",
+    "visibilitychange": "欢迎回来",
+    "changeSuccess": "换装成功！",
+    "changeFail": "没有其他衣服了",
+    "photo": "拍照成功",
+    "goodbye": "再见",
+    "welcome": "欢迎阅读<span>「$1」</span>",
+    "referrer": "Hello！来自 <span>$1</span> 的朋友",
+    "hoverBody": ["别乱摸！"],
+    "tapBody": ["干嘛戳我！"]
+  },
+  "time": [],
+  "mouseover": [],
+  "click": [],
+  "seasons": [],
+  "models": [{
+    "name": "Pio",
+    "paths": ["models/Pio/index.json"],
+    "message": "Pio (Cubism 2) 加载完成"
+  }, {
+    "name": "Hiyori",
+    "paths": ["models/Hiyori/Hiyori.model3.json"],
+    "message": "Hiyori (Cubism 5) 加载完成"
+  }]
+}
