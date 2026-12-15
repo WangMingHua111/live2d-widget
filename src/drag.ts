@@ -1,55 +1,77 @@
-function registerDrag() {
-  const element = document.getElementById('waifu');
-  if (!element) return;
-  let winWidth = window.innerWidth,
-    winHeight = window.innerHeight;
-  const imgWidth = element.offsetWidth,
-    imgHeight = element.offsetHeight;
-  // Bind mousedown event to the element to be dragged
-  element.addEventListener('mousedown', event => {
-    if (event.button === 2) {
-      // Right mouse button, just return, do not handle
-      return;
-    }
-    const canvas = document.getElementById('live2d');
-    if (event.target !== canvas) return;
-    event.preventDefault();
-    // Record the coordinates of the cursor when pressing down on the image
-    const _offsetX = event.offsetX,
-      _offsetY = event.offsetY;
-    // Bind mousemove event
-    document.onmousemove = event => {
-      // Get the coordinates of the cursor in the viewport
-      const _x = event.clientX,
-        _y = event.clientY;
-      // Calculate the position of the dragged image
-      let _left = _x - _offsetX,
-        _top = _y - _offsetY;
-      // Check if within the window range
-      if (_top < 0) { // Top
-        _top = 0;
-      } else if (_top >= winHeight - imgHeight) { // Bottom
-        _top = winHeight - imgHeight;
-      }
-      if (_left < 0) { // Left
-        _left = 0;
-      } else if (_left >= winWidth - imgWidth) { // Right
-        _left = winWidth - imgWidth;
-      }
-      // Set the position of the element during dragging
-      element.style.top = _top + 'px';
-      element.style.left = _left + 'px';
-    }
-    // Bind mouseup event
-    document.onmouseup = () => {
-      document.onmousemove = null;
-    }
-  });
-  // Reset width and height when the browser window size changes
-  window.onresize = () => {
-    winWidth = window.innerWidth;
-    winHeight = window.innerHeight;
-  }
+export interface DragOptions {
+  handle: () => Element | null;
+  window?: Window;
 }
 
-export default registerDrag;
+function clamp(value: number, max: number): number {
+  return Math.min(Math.max(value, 0), Math.max(max, 0));
+}
+
+export function registerDrag(
+  element: HTMLElement,
+  options: DragOptions,
+): () => void {
+  const win = options.window ?? window;
+  let dragging = false;
+  let moved = false;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  const applyPosition = (left: number, top: number) => {
+    const width = element.offsetWidth || element.getBoundingClientRect().width;
+    const height = element.offsetHeight || element.getBoundingClientRect().height;
+    const clampedLeft = clamp(left, win.innerWidth - width);
+    const clampedTop = clamp(top, win.innerHeight - height);
+    element.style.left = `${clampedLeft}px`;
+    element.style.top = `${clampedTop}px`;
+    element.style.right = 'auto';
+    element.style.bottom = 'auto';
+    moved = true;
+  };
+
+  const onPointerDown = (event: MouseEvent) => {
+    if (event.button !== 0 || event.isPrimary === false) return;
+    const handle = options.handle();
+    const target = event.target;
+    if (!handle || !(target instanceof Node) || !handle.contains(target)) return;
+
+    event.preventDefault();
+    const rect = element.getBoundingClientRect();
+    offsetX = event.clientX - rect.left;
+    offsetY = event.clientY - rect.top;
+    dragging = true;
+    win.addEventListener('pointermove', onPointerMove);
+    win.addEventListener('pointerup', stopDragging);
+    win.addEventListener('pointercancel', stopDragging);
+  };
+
+  const onPointerMove = (event: MouseEvent) => {
+    if (!dragging) return;
+    event.preventDefault();
+    applyPosition(event.clientX - offsetX, event.clientY - offsetY);
+  };
+
+  const stopDragging = () => {
+    dragging = false;
+    win.removeEventListener('pointermove', onPointerMove);
+    win.removeEventListener('pointerup', stopDragging);
+    win.removeEventListener('pointercancel', stopDragging);
+  };
+
+  const onResize = () => {
+    if (!moved) return;
+    const rect = element.getBoundingClientRect();
+    const left = parseFloat(element.style.left);
+    const top = parseFloat(element.style.top);
+    applyPosition(Number.isFinite(left) ? left : rect.left, Number.isFinite(top) ? top : rect.top);
+  };
+
+  element.addEventListener('pointerdown', onPointerDown);
+  win.addEventListener('resize', onResize);
+
+  return () => {
+    stopDragging();
+    element.removeEventListener('pointerdown', onPointerDown);
+    win.removeEventListener('resize', onResize);
+  };
+}
