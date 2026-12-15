@@ -26,6 +26,7 @@ function normalizePoint(x, y, x0, y0, w, h) {
 }
 class Cubism2Model {
     constructor() {
+        this.interactive = true;
         this._drawFrameId = null;
         this.live2DMgr = new LAppLive2DManager();
         this.isDrawStart = false;
@@ -41,7 +42,7 @@ class Cubism2Model {
     }
     initL2dCanvas(canvasId) {
         this.canvas = document.getElementById(canvasId);
-        if (!this.canvas)
+        if (!this.canvas || !this.interactive)
             return;
         if (this.canvas.addEventListener) {
             this.canvas.addEventListener('mousewheel', this._boundMouseEvent, false);
@@ -175,7 +176,6 @@ class Cubism2Model {
         }
     }
     modelTurnHead(event) {
-        var _b;
         if (!this.canvas || !this.dragMgr)
             return;
         const rect = this.canvas.getBoundingClientRect();
@@ -191,12 +191,11 @@ class Cubism2Model {
             ')');
         this.dragMgr.setPoint(vx, vy);
         this.live2DMgr.tapEvent(vx, vy);
-        if ((_b = this.live2DMgr.model) === null || _b === void 0 ? void 0 : _b.hitTest(LAppDefine.HIT_AREA_BODY, vx, vy)) {
+        if (this.live2DMgr.model?.hitTest(LAppDefine.HIT_AREA_BODY, vx, vy)) {
             window.dispatchEvent(new Event('live2d:tapbody'));
         }
     }
     followPointer(event) {
-        var _b;
         if (!this.canvas || !this.dragMgr)
             return;
         const rect = this.canvas.getBoundingClientRect();
@@ -211,13 +210,12 @@ class Cubism2Model {
             vy +
             ')');
         this.dragMgr.setPoint(vx, vy);
-        if ((_b = this.live2DMgr.model) === null || _b === void 0 ? void 0 : _b.hitTest(LAppDefine.HIT_AREA_BODY, vx, vy)) {
+        if (this.live2DMgr.model?.hitTest(LAppDefine.HIT_AREA_BODY, vx, vy)) {
             window.dispatchEvent(new Event('live2d:hoverbody'));
         }
     }
     lookFront() {
-        var _b;
-        (_b = this.dragMgr) === null || _b === void 0 ? void 0 : _b.setPoint(0, 0);
+        this.dragMgr?.setPoint(0, 0);
     }
     mouseEvent(e) {
         e.preventDefault();
@@ -275,12 +273,10 @@ class Cubism2Model {
         return this.viewMatrix.invertTransformY(screenY);
     }
     transformScreenX(deviceX) {
-        var _b, _c;
-        return (_c = (_b = this.deviceToScreen) === null || _b === void 0 ? void 0 : _b.transformX(deviceX)) !== null && _c !== void 0 ? _c : 0;
+        return this.deviceToScreen?.transformX(deviceX) ?? 0;
     }
     transformScreenY(deviceY) {
-        var _b, _c;
-        return (_c = (_b = this.deviceToScreen) === null || _b === void 0 ? void 0 : _b.transformY(deviceY)) !== null && _c !== void 0 ? _c : 0;
+        return this.deviceToScreen?.transformY(deviceY) ?? 0;
     }
 }
 export default Cubism2Model;

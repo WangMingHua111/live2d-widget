@@ -7,7 +7,9 @@ export function runAction(
   capabilities: ModelCapabilities,
   runtime: ModelRuntime,
 ): ActionResult {
-  const action = actions[name];
+  const action = Object.prototype.hasOwnProperty.call(actions, name)
+    ? actions[name]
+    : undefined;
   if (!action) {
     return { ok: false, code: 'ACTION_NOT_FOUND' };
   }

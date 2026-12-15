@@ -1,152 +1,133 @@
-import { ModelManager } from './model.js';
-import { showMessage, welcomeMessage } from './message.js';
-import { randomSelection } from './utils.js';
-import { ToolsManager } from './tools.js';
+import { runAction } from './actions.js';
+import { WidgetError } from './errors.js';
+import { CoreLoader } from './model/core.js';
+import { createRuntime } from './model/factory.js';
+import { loadModelJson } from './model/source.js';
+import { detectModelVersion } from './model/version.js';
+import { normalizeMessageConfig } from './message/config.js';
+import { MessagePresenter, MESSAGE_PRIORITY } from './message/presenter.js';
+import { MessageSystem } from './message/system.js';
+import { registerDrag } from './drag.js';
+import { createShell } from './ui.js';
 import logger from './logger.js';
-import registerDrag from './drag.js';
-import { fa_child } from './icons.js';
-const WAIFU_DISABLED_KEY = 'waifu-disabled';
-function registerEventListener(tips) {
-    let userAction = false;
-    let userActionTimer;
-    const messageArray = tips.message.default;
-    tips.seasons.forEach(({ date, text }) => {
-        const now = new Date(), after = date.split('-')[0], before = date.split('-')[1] || after;
-        if (Number(after.split('/')[0]) <= now.getMonth() + 1 &&
-            now.getMonth() + 1 <= Number(before.split('/')[0]) &&
-            Number(after.split('/')[1]) <= now.getDate() &&
-            now.getDate() <= Number(before.split('/')[1])) {
-            text = randomSelection(text);
-            text = text.replace('{year}', String(now.getFullYear()));
-            messageArray.push(text);
+function asWidgetError(error, code) {
+    if (error instanceof WidgetError)
+        return error;
+    const message = error instanceof Error ? error.message : String(error);
+    return new WidgetError(code, message, { cause: error });
+}
+export class WidgetController {
+    constructor(config, deps = {}) {
+        this.config = config;
+        this.deps = deps;
+        this.shell = null;
+        this.presenter = null;
+        this.messageSystem = null;
+        this.runtime = null;
+        this.capabilities = null;
+        this.stopDrag = null;
+        this.cleaned = false;
+        this.ready = this.initialize();
+    }
+    async showMessage(text, options = {}) {
+        await this.ready;
+        if (typeof text !== 'string') {
+            throw new TypeError('showMessage text must be a string');
         }
-    });
-    let lastHoverElement;
-    window.addEventListener('mousemove', () => (userAction = true));
-    window.addEventListener('keydown', () => (userAction = true));
-    setInterval(() => {
-        if (userAction) {
-            userAction = false;
-            clearInterval(userActionTimer);
-            userActionTimer = null;
+        const duration = options?.duration ?? 4000;
+        if (typeof duration !== 'number' || !Number.isFinite(duration) || duration < 0) {
+            throw new TypeError('showMessage duration must be a non-negative number');
         }
-        else if (!userActionTimer) {
-            userActionTimer = setInterval(() => {
-                showMessage(messageArray, 6000, 9);
-            }, 20000);
-        }
-    }, 1000);
-    window.addEventListener('mouseover', (event) => {
-        var _b;
-        for (let { selector, text } of tips.mouseover) {
-            if (!((_b = event.target) === null || _b === void 0 ? void 0 : _b.closest(selector)))
-                continue;
-            if (lastHoverElement === selector)
-                return;
-            lastHoverElement = selector;
-            text = randomSelection(text);
-            text = text.replace('{text}', event.target.innerText);
-            showMessage(text, 4000, 8);
+        if (text === '') {
+            this.presenter.clear();
             return;
         }
-    });
-    window.addEventListener('click', (event) => {
-        var _b;
-        for (let { selector, text } of tips.click) {
-            if (!((_b = event.target) === null || _b === void 0 ? void 0 : _b.closest(selector)))
-                continue;
-            text = randomSelection(text);
-            text = text.replace('{text}', event.target.innerText);
-            showMessage(text, 4000, 8);
+        this.presenter.show(text, {
+            priority: MESSAGE_PRIORITY.page,
+            duration,
+            html: false,
+        });
+    }
+    async triggerAction(name) {
+        await this.ready;
+        return runAction(name, this.config.actions, this.capabilities, this.runtime);
+    }
+    destroy() {
+        this.cleanup();
+    }
+    async initialize() {
+        const fetchFn = this.deps.fetch ?? fetch;
+        const shell = this.deps.shell ?? createShell();
+        this.shell = shell;
+        this.presenter = new MessagePresenter(shell.tips);
+        const coreLoader = this.deps.coreLoader ?? new CoreLoader();
+        try {
+            const modelJson = await loadModelJson(this.config.model, fetchFn);
+            const version = detectModelVersion(modelJson);
+            const coreUrl = version === 2 ? this.config.cubism2Core : this.config.cubism5Core;
+            if (!coreUrl) {
+                throw new WidgetError('CORE_PATH_MISSING', `No Core path configured for Cubism ${version}`);
+            }
+            await coreLoader.load(version, coreUrl);
+            try {
+                this.runtime = await (this.deps.runtimeFactory ?? createRuntime)(version);
+                this.capabilities = await this.runtime.load(shell.canvasHost, this.config.model, modelJson);
+            }
+            catch (error) {
+                throw asWidgetError(error, 'MODEL_LOAD_FAILED');
+            }
+            const messageConfig = await this.loadMessageConfig(fetchFn);
+            this.messageSystem = new MessageSystem(this.presenter, messageConfig, this.deps.messageEnv);
+            this.messageSystem.start();
+            if (this.config.drag) {
+                this.stopDrag = registerDrag(shell.root, {
+                    handle: () => shell.canvasHost.querySelector('canvas'),
+                });
+            }
+            shell.show();
+        }
+        catch (error) {
+            this.cleanup();
+            if (error instanceof WidgetError)
+                throw error;
+            const message = error instanceof Error ? error.message : String(error);
+            throw new WidgetError('RUNTIME_UNAVAILABLE', message, { cause: error });
+        }
+    }
+    async loadMessageConfig(fetchFn) {
+        if (!this.config.waifuPath)
+            return {};
+        try {
+            const response = await fetchFn(this.config.waifuPath);
+            if (!response.ok) {
+                logger.warn(`Failed to fetch message config ${this.config.waifuPath} (HTTP ${response.status})`);
+                return {};
+            }
+            return normalizeMessageConfig(await response.json());
+        }
+        catch (error) {
+            logger.warn(`Failed to load message config ${this.config.waifuPath}`, error);
+            return {};
+        }
+    }
+    cleanup() {
+        if (this.cleaned)
             return;
+        this.cleaned = true;
+        this.stopDrag?.();
+        this.stopDrag = null;
+        this.messageSystem?.stop();
+        this.messageSystem = null;
+        this.presenter?.destroy();
+        this.presenter = null;
+        try {
+            this.runtime?.destroy();
         }
-    });
-    window.addEventListener('live2d:hoverbody', () => {
-        const text = randomSelection(tips.message.hoverBody);
-        showMessage(text, 4000, 8, false);
-    });
-    window.addEventListener('live2d:tapbody', () => {
-        const text = randomSelection(tips.message.tapBody);
-        showMessage(text, 4000, 9);
-    });
-    const devtools = () => { };
-    console.log('%c', devtools);
-    devtools.toString = () => {
-        showMessage(tips.message.console, 6000, 9);
-    };
-    window.addEventListener('copy', () => {
-        showMessage(tips.message.copy, 6000, 9);
-    });
-    window.addEventListener('visibilitychange', () => {
-        if (!document.hidden)
-            showMessage(tips.message.visibilitychange, 6000, 9);
-    });
-}
-async function loadWidget(config) {
-    var _b;
-    localStorage.removeItem('waifu-display');
-    sessionStorage.removeItem('waifu-message-priority');
-    document.body.insertAdjacentHTML('beforeend', `<div id="waifu">
-       <div id="waifu-tips"></div>
-       <div id="waifu-canvas">
-         <canvas id="live2d" width="800" height="800"></canvas>
-       </div>
-       <div id="waifu-tool"></div>
-     </div>`);
-    let models = [];
-    let tips;
-    if (config.waifuPath) {
-        const response = await fetch(config.waifuPath);
-        tips = await response.json();
-        models = tips.models;
-        registerEventListener(tips);
-        showMessage(welcomeMessage(tips.time, tips.message.welcome, tips.message.referrer), 7000, 11);
-    }
-    const model = await ModelManager.initCheck(config, models);
-    await model.loadModel('');
-    new ToolsManager(model, config, tips).registerTools();
-    if (config.drag)
-        registerDrag();
-    (_b = document.getElementById('waifu')) === null || _b === void 0 ? void 0 : _b.classList.add('waifu-active');
-}
-function initWidget(config) {
-    if (typeof config === 'string') {
-        logger.error('Your config for Live2D initWidget is outdated. Please refer to https://github.com/stevenjoezhang/live2d-widget/blob/master/dist/autoload.js');
-        return;
-    }
-    if (localStorage.getItem(WAIFU_DISABLED_KEY) === 'true') {
-        return;
-    }
-    logger.setLevel(config.logLevel);
-    document.body.insertAdjacentHTML('beforeend', `<div id="waifu-toggle">
-       ${fa_child}
-     </div>`);
-    const toggle = document.getElementById('waifu-toggle');
-    toggle === null || toggle === void 0 ? void 0 : toggle.addEventListener('click', () => {
-        var _b;
-        toggle === null || toggle === void 0 ? void 0 : toggle.classList.remove('waifu-toggle-active');
-        if (toggle === null || toggle === void 0 ? void 0 : toggle.getAttribute('first-time')) {
-            loadWidget(config);
-            toggle === null || toggle === void 0 ? void 0 : toggle.removeAttribute('first-time');
+        catch {
         }
-        else {
-            localStorage.removeItem('waifu-display');
-            (_b = document.getElementById('waifu')) === null || _b === void 0 ? void 0 : _b.classList.remove('waifu-hidden');
-            setTimeout(() => {
-                var _b;
-                (_b = document.getElementById('waifu')) === null || _b === void 0 ? void 0 : _b.classList.add('waifu-active');
-            }, 0);
-        }
-    });
-    if (localStorage.getItem('waifu-display') &&
-        Date.now() - Number(localStorage.getItem('waifu-display')) <= 86400000) {
-        toggle === null || toggle === void 0 ? void 0 : toggle.setAttribute('first-time', 'true');
-        setTimeout(() => {
-            toggle === null || toggle === void 0 ? void 0 : toggle.classList.add('waifu-toggle-active');
-        }, 0);
-    }
-    else {
-        loadWidget(config);
+        this.runtime = null;
+        this.capabilities = null;
+        this.shell?.destroy();
+        this.shell = null;
     }
 }
-export { initWidget };

@@ -73,10 +73,12 @@ function monthDayInRange(
     return false;
   }
   const current = month * 100 + day;
-  return (
-    startMonth * 100 + startDay <= current &&
-    current <= endMonth * 100 + endDay
-  );
+  const start = startMonth * 100 + startDay;
+  const end = endMonth * 100 + endDay;
+  if (start <= end) {
+    return start <= current && current <= end;
+  }
+  return current >= start || current <= end;
 }
 
 export function seasonalMessages(

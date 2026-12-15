@@ -230,10 +230,9 @@ class LAppModel extends L2DBaseModel {
         }
     }
     setExpression(name) {
-        var _b;
         const motion = this.expressions[name];
         logger.trace('Expression : ' + name);
-        (_b = this.expressionManager) === null || _b === void 0 ? void 0 : _b.startMotion(motion, false);
+        this.expressionManager?.startMotion(motion, false);
     }
     draw(gl) {
         MatrixStack.push();

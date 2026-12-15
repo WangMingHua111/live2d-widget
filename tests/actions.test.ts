@@ -27,6 +27,16 @@ describe('runAction', () => {
     expect(runtime.playMotion).not.toHaveBeenCalled();
   });
 
+  it('does not treat inherited object properties as configured actions', () => {
+    const runtime = createRuntime();
+    for (const name of ['toString', 'constructor', '__proto__']) {
+      expect(runAction(name, {}, capabilities, runtime)).toEqual({
+        ok: false,
+        code: 'ACTION_NOT_FOUND',
+      });
+    }
+  });
+
   it('plays a random motion when no index is configured', () => {
     const runtime = createRuntime();
     const result = runAction(

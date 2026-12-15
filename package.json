@@ -15,7 +15,8 @@
   "types": "build/index.d.ts",
   "type": "module",
   "scripts": {
-    "build": "tsc && rollup -c rollup.config.js",
+    "clean": "node scripts/clean.mjs",
+    "build": "npm run clean && tsc && rollup -c rollup.config.js",
     "build-dev": "rollup -c rollup.config.js -w",
     "test": "vitest run",
     "eslint": "eslint src/",

@@ -145,6 +145,14 @@ export class MessageSystem {
     return (element.innerText ?? element.textContent ?? '').trim();
   }
 
+  private safeClosest(element: HTMLElement, selector: string): Element | null {
+    try {
+      return element.closest(selector);
+    } catch {
+      return null;
+    }
+  }
+
   private onHover(event: Event): void {
     const rules = this.config.mouseover;
     if (!rules || rules.length === 0) return;
@@ -152,8 +160,7 @@ export class MessageSystem {
     if (!target) return;
 
     for (const rule of rules) {
-      const matched = target.closest(rule.selector);
-      if (!matched) continue;
+      if (!this.safeClosest(target, rule.selector)) continue;
       if (this.lastHoverSelector === rule.selector) return;
       this.lastHoverSelector = rule.selector;
       const text = randomText(rule.text, this.random).replace(
@@ -177,7 +184,7 @@ export class MessageSystem {
     if (!target) return;
 
     for (const rule of rules) {
-      if (!target.closest(rule.selector)) continue;
+      if (!this.safeClosest(target, rule.selector)) continue;
       const text = randomText(rule.text, this.random).replace(
         '{text}',
         this.elementText(target),

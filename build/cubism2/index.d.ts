@@ -5,6 +5,7 @@ declare class Cubism2Model {
     isDrawStart: boolean;
     gl: WebGL2RenderingContext | null;
     canvas: HTMLCanvasElement | null;
+    interactive: boolean;
     private dragMgr;
     private viewMatrix;
     private projMatrix;

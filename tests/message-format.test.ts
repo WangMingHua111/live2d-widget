@@ -97,6 +97,15 @@ describe('seasonalMessages', () => {
     ]);
   });
 
+  it('supports seasonal ranges that cross the new year', () => {
+    const winter = [{ date: '12/1-2/28', text: 'winter {year}' }];
+    expect(seasonalMessages(winter, new Date(2026, 11, 1))).toEqual(['winter 2026']);
+    expect(seasonalMessages(winter, new Date(2027, 0, 15))).toEqual(['winter 2027']);
+    expect(seasonalMessages(winter, new Date(2027, 1, 28))).toEqual(['winter 2027']);
+    expect(seasonalMessages(winter, new Date(2027, 2, 1))).toEqual([]);
+    expect(seasonalMessages(winter, new Date(2026, 10, 30))).toEqual([]);
+  });
+
   it('returns nothing outside all ranges and does not mutate the source', () => {
     const copy = JSON.parse(JSON.stringify(seasons));
     expect(seasonalMessages(seasons, new Date(2026, 2, 1))).toEqual([]);

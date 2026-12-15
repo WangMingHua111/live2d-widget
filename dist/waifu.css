@@ -1,31 +1,3 @@
-#waifu-toggle {
-	background-color: #fa0;
-	border-radius: 5px;
-	bottom: 66px;
-	cursor: pointer;
-	display: flex;
-	justify-content: flex-end;
-	left: 0;
-	margin-left: -100px;
-	padding: 5px;
-	position: fixed;
-	transition: margin-left 1s;
-	width: 60px;
-}
-
-#waifu-toggle.waifu-toggle-active {
-	margin-left: -50px;
-}
-
-#waifu-toggle.waifu-toggle-active:hover {
-	margin-left: -30px;
-}
-
-#waifu-toggle svg {
-	fill: #fff;
-	height: 25px;
-}
-
 #waifu {
 	bottom: -500px;
 	left: 0;
@@ -37,10 +9,6 @@
 
 #waifu.waifu-active {
 	bottom: 0;
-}
-
-#waifu.waifu-hidden {
-	display: none;
 }
 
 #waifu:hover {
@@ -80,39 +48,13 @@
 	cursor: grab;
 	height: 300px;
 	position: relative;
+	touch-action: none;
+	user-select: none;
 	width: 300px;
 }
 
 #live2d:active {
 	cursor: grabbing;
-}
-
-#waifu-tool {
-	align-items: center;
-	display: flex;
-	flex-direction: column;
-	gap: 5px;
-	opacity: 0;
-	position: absolute;
-	right: -10px;
-	top: 70px;
-	transition: opacity 1s;
-}
-
-#waifu:hover #waifu-tool {
-	opacity: 1;
-}
-
-#waifu-tool svg {
-	cursor: pointer;
-	display: block;
-	fill: #7b8c9d;
-	height: 25px;
-	transition: fill .3s;
-}
-
-#waifu-tool svg:hover {
-	fill: #0684bd; /* #34495e */
 }
 
 @keyframes waifu-shake {

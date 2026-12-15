@@ -116,6 +116,21 @@ describe('MessageSystem rules', () => {
     system.stop();
   });
 
+  it('ignores malformed selectors without throwing from page event handlers', () => {
+    const { tips, system } = createSystem({
+      mouseover: [{ selector: '[', text: 'broken' }],
+      click: [{ selector: ':not(', text: 'broken' }],
+    });
+    system.start();
+    const button = document.getElementById('action')!;
+    expect(() => {
+      button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    }).not.toThrow();
+    expect(tips.classList.contains('waifu-tips-active')).toBe(false);
+    system.stop();
+  });
+
   it('shows click messages with {text}', () => {
     const { tips, system } = createSystem({
       click: [{ selector: '#action', text: 'Clicked {text}' }],

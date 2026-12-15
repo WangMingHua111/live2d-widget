@@ -1,4 +1,4 @@
-/* global document, window */
+/* global document, window, setTimeout, clearTimeout */
 import { LAppDelegate } from '@demo/lappdelegate.js';
 import { LAppSubdelegate } from '@demo/lappsubdelegate.js';
 import * as LAppDefine from '@demo/lappdefine.js';
@@ -28,6 +28,22 @@ class AppSubdelegate extends LAppSubdelegate {
     }
 
     this._textureManager.setGlManager(this._glManager);
+    const textureManager = this._textureManager;
+    const createTexture = textureManager.createTextureFromPngFile.bind(textureManager);
+    textureManager.createTextureFromPngFile = (fileName, usePremultiply, callback) => {
+      const NativeImage = window.Image;
+      window.Image = class extends NativeImage {
+        constructor(...args) {
+          super(...args);
+          this.crossOrigin = 'anonymous';
+        }
+      };
+      try {
+        createTexture(fileName, usePremultiply, callback);
+      } finally {
+        window.Image = NativeImage;
+      }
+    };
     const gl = this._glManager.getGl();
     if (!this._frameBuffer) {
       this._frameBuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING);
