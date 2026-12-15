@@ -36,9 +36,6 @@
     "url": "https://github.com/stevenjoezhang/live2d-widget/issues"
   },
   "homepage": "https://github.com/stevenjoezhang/live2d-widget#readme",
-  "dependencies": {
-    "@fortawesome/fontawesome-free": "7.2.0"
-  },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@rollup/plugin-alias": "6.0.0",
