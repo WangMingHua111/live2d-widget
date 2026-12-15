@@ -50,10 +50,9 @@ function normalizeActions(value: unknown): Record<string, ActionConfig> {
       ) {
         throw new TypeError(`Action "${name}" index must be a non-negative integer`);
       }
-      actions[name] =
-        raw.index === undefined
-          ? { motion: raw.motion.trim() }
-          : { motion: raw.motion.trim(), index: raw.index };
+      const motion = raw.motion.trim();
+      const index = raw.index as number | undefined;
+      actions[name] = index === undefined ? { motion } : { motion, index };
     } else {
       if (typeof raw.expression !== 'string' || raw.expression.trim() === '') {
         throw new TypeError(
@@ -92,7 +91,7 @@ export function normalizeConfig(input: unknown): ResolvedConfig {
     cubism5Core: optionalNonEmptyString(input.cubism5Core, 'cubism5Core'),
     actions: normalizeActions(input.actions),
     waifuPath: optionalNonEmptyString(input.waifuPath, 'waifuPath'),
-    drag: input.drag ?? true,
+    drag: (input.drag as boolean | undefined) ?? true,
     logLevel: (input.logLevel as LogLevel | undefined) ?? 'info',
   };
 }

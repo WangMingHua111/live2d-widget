@@ -135,11 +135,10 @@ export class MessageSystem {
 
   private targetElement(event: Event): HTMLElement | null {
     const target = event.target;
-    if (!(target instanceof this.envWindow.HTMLElement)) {
-      if (!(target instanceof Element)) return null;
-      return target as HTMLElement;
-    }
-    return target;
+    const view = this.envDocument.defaultView;
+    const ElementCtor = view?.Element ?? globalThis.Element;
+    if (!(target instanceof ElementCtor)) return null;
+    return target as HTMLElement;
   }
 
   private elementText(element: HTMLElement): string {

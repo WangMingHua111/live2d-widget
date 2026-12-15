@@ -1,252 +1,172 @@
-/**
- * @file Contains functions for initializing the waifu widget.
- * @module widget
- */
-
-import { ModelManager, Config, ModelList } from './model.js';
-import { showMessage, welcomeMessage, Time } from './message.js';
-import { randomSelection } from './utils.js';
-import { ToolsManager } from './tools.js';
+import { runAction } from './actions.js';
+import type { ResolvedConfig, ActionResult, Live2DWidget, ShowMessageOptions } from './types.js';
+import { WidgetError } from './errors.js';
+import { CoreLoader } from './model/core.js';
+import { createRuntime } from './model/factory.js';
+import { loadModelJson } from './model/source.js';
+import type {
+  ModelCapabilities,
+  ModelRuntime,
+  ModelVersion,
+} from './model/runtime.js';
+import { detectModelVersion } from './model/version.js';
+import { normalizeMessageConfig, type MessageConfig } from './message/config.js';
+import { MessagePresenter, MESSAGE_PRIORITY } from './message/presenter.js';
+import { MessageSystem, type MessageSystemEnv } from './message/system.js';
+import { registerDrag } from './drag.js';
+import { createShell, type WidgetShell } from './ui.js';
 import logger from './logger.js';
-import registerDrag from './drag.js';
-import { fa_child } from './icons.js';
 
-const WAIFU_DISABLED_KEY = 'waifu-disabled';
-
-interface Tips {
-  /**
-   * Default message configuration.
-   */
-  message: {
-    /**
-     * Default message array.
-     * @type {string[]}
-     */
-    default: string[];
-    /**
-     * Console message.
-     * @type {string}
-     */
-    console: string;
-    /**
-     * Copy message.
-     * @type {string}
-     */
-    copy: string;
-    /**
-     * Visibility change message.
-     * @type {string}
-     */
-    visibilitychange: string;
-    changeSuccess: string;
-    changeFail: string;
-    photo: string;
-    goodbye: string;
-    hitokoto: string;
-    welcome: string;
-    referrer: string;
-    hoverBody: string | string[];
-    tapBody: string | string[];
-  };
-  /**
-   * Time configuration.
-   * @type {Time}
-   */
-  time: Time;
-  /**
-   * Mouseover message configuration.
-   * @type {Array<{selector: string, text: string | string[]}>}
-   */
-  mouseover: {
-    selector: string;
-    text: string | string[];
-  }[];
-  /**
-   * Click message configuration.
-   * @type {Array<{selector: string, text: string | string[]}>}
-   */
-  click: {
-    selector: string;
-    text: string | string[];
-  }[];
-  /**
-   * Season message configuration.
-   * @type {Array<{date: string, text: string | string[]}>}
-   */
-  seasons: {
-    date: string;
-    text: string | string[];
-  }[];
-  models: ModelList[];
+export interface WidgetDeps {
+  fetch?: typeof fetch;
+  coreLoader?: Pick<CoreLoader, 'load'>;
+  runtimeFactory?: (version: ModelVersion) => Promise<ModelRuntime>;
+  shell?: WidgetShell;
+  messageEnv?: MessageSystemEnv;
 }
 
-/**
- * Register event listeners.
- * @param {Tips} tips - Result configuration.
- */
-function registerEventListener(tips: Tips) {
-  // Detect user activity and display messages when idle
-  let userAction = false;
-  let userActionTimer: any;
-  const messageArray = tips.message.default;
-  tips.seasons.forEach(({ date, text }) => {
-    const now = new Date(),
-      after = date.split('-')[0],
-      before = date.split('-')[1] || after;
-    if (
-      Number(after.split('/')[0]) <= now.getMonth() + 1 &&
-      now.getMonth() + 1 <= Number(before.split('/')[0]) &&
-      Number(after.split('/')[1]) <= now.getDate() &&
-      now.getDate() <= Number(before.split('/')[1])
-    ) {
-      text = randomSelection(text);
-      text = (text as string).replace('{year}', String(now.getFullYear()));
-      messageArray.push(text);
-    }
-  });
-  let lastHoverElement: any;
-  window.addEventListener('mousemove', () => (userAction = true));
-  window.addEventListener('keydown', () => (userAction = true));
-  setInterval(() => {
-    if (userAction) {
-      userAction = false;
-      clearInterval(userActionTimer);
-      userActionTimer = null;
-    } else if (!userActionTimer) {
-      userActionTimer = setInterval(() => {
-        showMessage(messageArray, 6000, 9);
-      }, 20000);
-    }
-  }, 1000);
-
-  window.addEventListener('mouseover', (event) => {
-    // eslint-disable-next-line prefer-const
-    for (let { selector, text } of tips.mouseover) {
-      if (!(event.target as HTMLElement)?.closest(selector)) continue;
-      if (lastHoverElement === selector) return;
-      lastHoverElement = selector;
-      text = randomSelection(text);
-      text = (text as string).replace(
-        '{text}',
-        (event.target as HTMLElement).innerText,
-      );
-      showMessage(text, 4000, 8);
-      return;
-    }
-  });
-  window.addEventListener('click', (event) => {
-    // eslint-disable-next-line prefer-const
-    for (let { selector, text } of tips.click) {
-      if (!(event.target as HTMLElement)?.closest(selector)) continue;
-      text = randomSelection(text);
-      text = (text as string).replace(
-        '{text}',
-        (event.target as HTMLElement).innerText,
-      );
-      showMessage(text, 4000, 8);
-      return;
-    }
-  });
-  window.addEventListener('live2d:hoverbody', () => {
-    const text = randomSelection(tips.message.hoverBody);
-    showMessage(text, 4000, 8, false);
-  });
-  window.addEventListener('live2d:tapbody', () => {
-    const text = randomSelection(tips.message.tapBody);
-    showMessage(text, 4000, 9);
-  });
-
-  const devtools = () => {};
-  console.log('%c', devtools);
-  devtools.toString = () => {
-    showMessage(tips.message.console, 6000, 9);
-  };
-  window.addEventListener('copy', () => {
-    showMessage(tips.message.copy, 6000, 9);
-  });
-  window.addEventListener('visibilitychange', () => {
-    if (!document.hidden)
-      showMessage(tips.message.visibilitychange, 6000, 9);
-  });
+function asWidgetError(error: unknown, code: 'MODEL_LOAD_FAILED' | 'RUNTIME_UNAVAILABLE'): WidgetError {
+  if (error instanceof WidgetError) return error;
+  const message = error instanceof Error ? error.message : String(error);
+  return new WidgetError(code, message, { cause: error });
 }
 
-/**
- * Load the waifu widget.
- * @param {Config} config - Waifu configuration.
- */
-async function loadWidget(config: Config) {
-  localStorage.removeItem('waifu-display');
-  sessionStorage.removeItem('waifu-message-priority');
-  document.body.insertAdjacentHTML(
-    'beforeend',
-    `<div id="waifu">
-       <div id="waifu-tips"></div>
-       <div id="waifu-canvas">
-         <canvas id="live2d" width="800" height="800"></canvas>
-       </div>
-       <div id="waifu-tool"></div>
-     </div>`,
-  );
-  let models: ModelList[] = [];
-  let tips: Tips | null;
-  if (config.waifuPath) {
-    const response = await fetch(config.waifuPath);
-    tips = await response.json();
-    models = tips.models;
-    registerEventListener(tips);
-    showMessage(welcomeMessage(tips.time, tips.message.welcome, tips.message.referrer), 7000, 11);
-  }
-  const model = await ModelManager.initCheck(config, models);
-  await model.loadModel('');
-  new ToolsManager(model, config, tips).registerTools();
-  if (config.drag) registerDrag();
-  document.getElementById('waifu')?.classList.add('waifu-active');
-}
+export class WidgetController implements Live2DWidget {
+  readonly ready: Promise<void>;
+  private shell: WidgetShell | null = null;
+  private presenter: MessagePresenter | null = null;
+  private messageSystem: MessageSystem | null = null;
+  private runtime: ModelRuntime | null = null;
+  private capabilities: ModelCapabilities | null = null;
+  private stopDrag: (() => void) | null = null;
+  private cleaned = false;
 
-/**
- * Initialize the waifu widget.
- * @param {string | Config} config - Waifu configuration or configuration path.
- */
-function initWidget(config: string | Config) {
-  if (typeof config === 'string') {
-    logger.error('Your config for Live2D initWidget is outdated. Please refer to https://github.com/stevenjoezhang/live2d-widget/blob/master/dist/autoload.js');
-    return;
-  }
-  if (localStorage.getItem(WAIFU_DISABLED_KEY) === 'true') {
-    return;
-  }
-  logger.setLevel(config.logLevel);
-  document.body.insertAdjacentHTML(
-    'beforeend',
-    `<div id="waifu-toggle">
-       ${fa_child}
-     </div>`,
-  );
-  const toggle = document.getElementById('waifu-toggle');
-  toggle?.addEventListener('click', () => {
-    toggle?.classList.remove('waifu-toggle-active');
-    if (toggle?.getAttribute('first-time')) {
-      loadWidget(config as Config);
-      toggle?.removeAttribute('first-time');
-    } else {
-      localStorage.removeItem('waifu-display');
-      document.getElementById('waifu')?.classList.remove('waifu-hidden');
-      setTimeout(() => {
-        document.getElementById('waifu')?.classList.add('waifu-active');
-      }, 0);
-    }
-  });
-  if (
-    localStorage.getItem('waifu-display') &&
-    Date.now() - Number(localStorage.getItem('waifu-display')) <= 86400000
+  constructor(
+    private readonly config: ResolvedConfig,
+    private readonly deps: WidgetDeps = {},
   ) {
-    toggle?.setAttribute('first-time', 'true');
-    setTimeout(() => {
-      toggle?.classList.add('waifu-toggle-active');
-    }, 0);
-  } else {
-    loadWidget(config as Config);
+    this.ready = this.initialize();
+  }
+
+  async showMessage(text: string, options: ShowMessageOptions = {}): Promise<void> {
+    await this.ready;
+    if (typeof text !== 'string') {
+      throw new TypeError('showMessage text must be a string');
+    }
+    const duration = options?.duration ?? 4000;
+    if (typeof duration !== 'number' || !Number.isFinite(duration) || duration < 0) {
+      throw new TypeError('showMessage duration must be a non-negative number');
+    }
+    if (text === '') {
+      this.presenter!.clear();
+      return;
+    }
+    this.presenter!.show(text, {
+      priority: MESSAGE_PRIORITY.page,
+      duration,
+      html: false,
+    });
+  }
+
+  async triggerAction(name: string): Promise<ActionResult> {
+    await this.ready;
+    return runAction(
+      name,
+      this.config.actions,
+      this.capabilities!,
+      this.runtime!,
+    );
+  }
+
+  destroy(): void {
+    this.cleanup();
+  }
+
+  private async initialize(): Promise<void> {
+    const fetchFn = this.deps.fetch ?? fetch;
+    const shell = this.deps.shell ?? createShell();
+    this.shell = shell;
+    this.presenter = new MessagePresenter(shell.tips);
+    const coreLoader = this.deps.coreLoader ?? new CoreLoader();
+
+    try {
+      const modelJson = await loadModelJson(this.config.model, fetchFn);
+      const version = detectModelVersion(modelJson);
+      const coreUrl =
+        version === 2 ? this.config.cubism2Core : this.config.cubism5Core;
+      if (!coreUrl) {
+        throw new WidgetError(
+          'CORE_PATH_MISSING',
+          `No Core path configured for Cubism ${version}`,
+        );
+      }
+
+      await coreLoader.load(version, coreUrl);
+
+      try {
+        this.runtime = await (this.deps.runtimeFactory ?? createRuntime)(version);
+        this.capabilities = await this.runtime.load(
+          shell.canvasHost,
+          this.config.model,
+          modelJson,
+        );
+      } catch (error) {
+        throw asWidgetError(error, 'MODEL_LOAD_FAILED');
+      }
+
+      const messageConfig = await this.loadMessageConfig(fetchFn);
+      this.messageSystem = new MessageSystem(this.presenter, messageConfig, this.deps.messageEnv);
+      this.messageSystem.start();
+
+      if (this.config.drag) {
+        this.stopDrag = registerDrag(shell.root, {
+          handle: () => shell.canvasHost.querySelector('canvas'),
+        });
+      }
+
+      shell.show();
+    } catch (error) {
+      this.cleanup();
+      if (error instanceof WidgetError) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      throw new WidgetError('RUNTIME_UNAVAILABLE', message, { cause: error });
+    }
+  }
+
+  private async loadMessageConfig(fetchFn: typeof fetch): Promise<MessageConfig> {
+    if (!this.config.waifuPath) return {};
+    try {
+      const response = await fetchFn(this.config.waifuPath);
+      if (!response.ok) {
+        logger.warn(
+          `Failed to fetch message config ${this.config.waifuPath} (HTTP ${response.status})`,
+        );
+        return {};
+      }
+      return normalizeMessageConfig(await response.json());
+    } catch (error) {
+      logger.warn(`Failed to load message config ${this.config.waifuPath}`, error);
+      return {};
+    }
+  }
+
+  private cleanup(): void {
+    if (this.cleaned) return;
+    this.cleaned = true;
+    this.stopDrag?.();
+    this.stopDrag = null;
+    this.messageSystem?.stop();
+    this.messageSystem = null;
+    this.presenter?.destroy();
+    this.presenter = null;
+    try {
+      this.runtime?.destroy();
+    } catch {
+      // Keep cleaning up the DOM even if the runtime fails to release.
+    }
+    this.runtime = null;
+    this.capabilities = null;
+    this.shell?.destroy();
+    this.shell = null;
   }
 }
-
-export { initWidget, Tips };

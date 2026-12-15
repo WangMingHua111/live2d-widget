@@ -33,6 +33,7 @@ class Cubism2Model {
   public isDrawStart: boolean;
   public gl: WebGL2RenderingContext | null;
   public canvas: HTMLCanvasElement | null;
+  public interactive = true;
   private dragMgr: TargetPoint | null;
   private viewMatrix: ViewMatrix | null;
   private projMatrix: Matrix44 | null;
@@ -64,7 +65,7 @@ class Cubism2Model {
   initL2dCanvas(canvasId: string) {
     this.canvas = document.getElementById(canvasId) as HTMLCanvasElement | null;
 
-    if (!this.canvas) return;
+    if (!this.canvas || !this.interactive) return;
 
     if (this.canvas.addEventListener) {
       this.canvas.addEventListener('mousewheel', this._boundMouseEvent, false);

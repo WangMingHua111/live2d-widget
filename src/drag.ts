@@ -30,7 +30,7 @@ export function registerDrag(
   };
 
   const onPointerDown = (event: MouseEvent) => {
-    if (event.button !== 0 || event.isPrimary === false) return;
+    if (event.button !== 0 || (event as PointerEvent).isPrimary === false) return;
     const handle = options.handle();
     const target = event.target;
     if (!handle || !(target instanceof Node) || !handle.contains(target)) return;
